@@ -30,16 +30,21 @@
 
 namespace PlatesColours
 {
-    static const juce::Colour background   { 0xff1a0f08 }; // near-black warm brown, dark-orange-shadow
-    static const juce::Colour panel        { 0xff2e1a0c }; // panel body
-    static const juce::Colour panelAlt     { 0xff3d2410 }; // slightly lighter panel (menus, buttons)
+    // Palette rebuilt around a single requested accent, #ff991c -- every
+    // "dark part" below is that exact hue/saturation (H=33 deg, S=100%)
+    // just carried to a lower lightness, rather than the old separate
+    // warm-brown family, so the whole panel now reads as one consistent
+    // orange rather than orange-on-brown.
+    static const juce::Colour background   { 0xff331c00 }; // darkest -- outer editor background
+    static const juce::Colour panel        { 0xff663800 }; // dark -- knob/button/switch bodies
+    static const juce::Colour panelAlt     { 0xffff991c }; // main panel body (the requested colour, at full brightness)
     static const juce::Colour line         { 0xfffff6ec }; // white/cream text
     static const juce::Colour lightOrange  { 0xffffb066 }; // primary accent (knob pointers, borders)
     static const juce::Colour darkOrange   { 0xffcc5c00 }; // secondary accent (LCD readout, highlights)
     static const juce::Colour muted        { 0xffb08968 }; // muted tan for off-states
     static const juce::Colour borderFaint  { 0x24fff6ec }; // faint white border (alpha ~0.14)
     static const juce::Colour borderFaint2 { 0x38fff6ec }; // slightly stronger faint border (alpha ~0.22)
-    static const juce::Colour lcdBackground{ 0xff120a05 };
+    static const juce::Colour lcdBackground{ 0xff170d00 }; // darkest of all -- behind the LCD digits
 }
 
 //==============================================================================
