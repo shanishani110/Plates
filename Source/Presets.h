@@ -2,13 +2,25 @@
     Presets.h
     ---------
     Plates' factory preset library -- 10 hand-designed starting points
-    covering the classic plate-reverb range this smaller control set is
-    built for (bright and tight through dark and long), browsed with the
-    LCD's prev/next arrows or the LOAD button's "Factory Presets"
-    submenu. On top of these, a separate user preset system (see
-    PluginProcessor.h's getUserPresetsFolder() and friends, and the
-    LOAD/SAVE buttons in PluginEditor.cpp) lets you save and recall your
-    own tweaks the same way.
+    covering the classic plate-reverb range this control set is built
+    for (bright and tight through dark and long), browsed with the LCD's
+    prev/next arrows or the LOAD button's "Factory Presets" submenu. On
+    top of these, a separate user preset system (see PluginProcessor.h's
+    getUserPresetsFolder() and friends, and the LOAD/SAVE buttons in
+    PluginEditor.cpp) lets you save and recall your own tweaks the same
+    way.
+
+    REBUILT FOR THE DATTORRO ENGINE
+    --------------------------------
+    Retuned from scratch for the new 16-parameter Dattorro-topology set
+    (see PluginProcessor.h's ParamIDs) -- the old CloudSeedCore-era
+    values (lowShelf/highShelf tone controls, separate Early/Late Out
+    balance, and the four hidden texture seed fields) have no equivalent
+    in Dattorro's fixed topology and are gone. Each preset keeps the
+    same character its name always promised -- Bright Plate is still
+    bright and tight, Dark Plate still dark and long -- just expressed
+    through the real Dattorro parameters (Bandwidth, Decay Diffusion,
+    Damping, and so on) instead.
 
     Every preset here deliberately keeps Mix at 100% wet (see
     ParamIDs::mix) -- these are reverb-character presets, not dry/wet
@@ -44,331 +56,321 @@ inline const std::vector<FactoryPreset>& getFactoryPresets()
         {
             "Bright Plate",
             {
-                { ParamIDs::inputMix, 0.3f },
-                { ParamIDs::lowCut,   0.4f },
-                { ParamIDs::highCut,  0.9f },
-
-                { ParamIDs::predelay,  0.0f },
-                { ParamIDs::size,      0.35f },
-                { ParamIDs::decay,     0.45f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.0f },
+                { ParamIDs::bandwidth, 0.95f },
                 { ParamIDs::diffusion, 0.85f },
 
-                { ParamIDs::modAmount, 0.1f },
-                { ParamIDs::modRate,   0.2f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.35f },
+                { ParamIDs::decay, 0.45f },
+                { ParamIDs::decayDiffusion, 0.85f },
+                { ParamIDs::damping, 0.15f },
 
-                { ParamIDs::lowShelf,  0.7f },
-                { ParamIDs::highShelf, 0.9f },
-                { ParamIDs::damping,   0.15f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.10f },
+                { ParamIDs::modRate, 0.20f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.4f },
-                { ParamIDs::earlyOut, 0.5f },
-                { ParamIDs::lateOut,  0.65f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.10f },
+                { ParamIDs::highCut, 0.95f },
 
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.40f },
+
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.2f },
-                { ParamIDs::seedDiffusion,     0.35f },
-                { ParamIDs::seedDelay,         0.55f },
-                { ParamIDs::seedPostDiffusion, 0.7f },
             }
         },
         {
             "Vocal Plate",
             {
-                { ParamIDs::inputMix, 0.25f },
-                { ParamIDs::lowCut,   0.5f },
-                { ParamIDs::highCut,  0.75f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.08f },
+                { ParamIDs::bandwidth, 0.85f },
+                { ParamIDs::diffusion, 0.80f },
 
-                { ParamIDs::predelay,  0.03f },
-                { ParamIDs::size,      0.4f },
-                { ParamIDs::decay,     0.5f },
-                { ParamIDs::diffusion, 0.8f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.40f },
+                { ParamIDs::decay, 0.50f },
+                { ParamIDs::decayDiffusion, 0.85f },
+                { ParamIDs::damping, 0.35f },
 
-                { ParamIDs::modAmount, 0.15f },
-                { ParamIDs::modRate,   0.22f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.15f },
+                { ParamIDs::modRate, 0.22f },
 
-                { ParamIDs::lowShelf,  0.72f },
-                { ParamIDs::highShelf, 0.8f },
-                { ParamIDs::damping,   0.35f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.15f },
+                { ParamIDs::highCut, 0.80f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.3f },
-                { ParamIDs::earlyOut, 0.45f },
-                { ParamIDs::lateOut,  0.6f },
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.30f },
 
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.45f },
-                { ParamIDs::seedDiffusion,     0.6f },
-                { ParamIDs::seedDelay,         0.25f },
-                { ParamIDs::seedPostDiffusion, 0.5f },
             }
         },
         {
             "Drum Plate",
             {
-                { ParamIDs::inputMix, 0.35f },
-                { ParamIDs::lowCut,   0.45f },
-                { ParamIDs::highCut,  0.85f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.0f },
+                { ParamIDs::bandwidth, 0.90f },
+                { ParamIDs::diffusion, 0.90f },
 
-                { ParamIDs::predelay,  0.0f },
-                { ParamIDs::size,      0.25f },
-                { ParamIDs::decay,     0.3f },
-                { ParamIDs::diffusion, 0.9f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.25f },
+                { ParamIDs::decay, 0.30f },
+                { ParamIDs::decayDiffusion, 0.90f },
+                { ParamIDs::damping, 0.20f },
 
-                { ParamIDs::modAmount, 0.05f },
-                { ParamIDs::modRate,   0.3f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.05f },
+                { ParamIDs::modRate, 0.30f },
 
-                { ParamIDs::lowShelf,  0.6f },
-                { ParamIDs::highShelf, 0.85f },
-                { ParamIDs::damping,   0.2f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.12f },
+                { ParamIDs::highCut, 0.88f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.45f },
-                { ParamIDs::earlyOut, 0.6f },
-                { ParamIDs::lateOut,  0.5f },
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.45f },
 
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.65f },
-                { ParamIDs::seedDiffusion,     0.15f },
-                { ParamIDs::seedDelay,         0.8f },
-                { ParamIDs::seedPostDiffusion, 0.3f },
             }
         },
         {
             "Dark Plate",
             {
-                { ParamIDs::inputMix, 0.2f },
-                { ParamIDs::lowCut,   0.35f },
-                { ParamIDs::highCut,  0.55f },
-
-                { ParamIDs::predelay,  0.02f },
-                { ParamIDs::size,      0.5f },
-                { ParamIDs::decay,     0.6f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.03f },
+                { ParamIDs::bandwidth, 0.65f },
                 { ParamIDs::diffusion, 0.75f },
 
-                { ParamIDs::modAmount, 0.2f },
-                { ParamIDs::modRate,   0.2f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.50f },
+                { ParamIDs::decay, 0.60f },
+                { ParamIDs::decayDiffusion, 0.80f },
+                { ParamIDs::damping, 0.75f },
 
-                { ParamIDs::lowShelf,  0.8f },
-                { ParamIDs::highShelf, 0.55f },
-                { ParamIDs::damping,   0.75f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.20f },
+                { ParamIDs::modRate, 0.20f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.35f },
-                { ParamIDs::earlyOut, 0.5f },
-                { ParamIDs::lateOut,  0.65f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.30f },
+                { ParamIDs::highCut, 0.35f },
 
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.35f },
+
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.3f },
-                { ParamIDs::seedDiffusion,     0.7f },
-                { ParamIDs::seedDelay,         0.4f },
-                { ParamIDs::seedPostDiffusion, 0.6f },
             }
         },
         {
             "Small Room Plate",
             {
-                { ParamIDs::inputMix, 0.3f },
-                { ParamIDs::lowCut,   0.45f },
-                { ParamIDs::highCut,  0.85f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.0f },
+                { ParamIDs::bandwidth, 0.85f },
+                { ParamIDs::diffusion, 0.70f },
 
-                { ParamIDs::predelay,  0.0f },
-                { ParamIDs::size,      0.2f },
-                { ParamIDs::decay,     0.25f },
-                { ParamIDs::diffusion, 0.7f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.20f },
+                { ParamIDs::decay, 0.25f },
+                { ParamIDs::decayDiffusion, 0.75f },
+                { ParamIDs::damping, 0.25f },
 
-                { ParamIDs::modAmount, 0.1f },
-                { ParamIDs::modRate,   0.25f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.10f },
+                { ParamIDs::modRate, 0.25f },
 
-                { ParamIDs::lowShelf,  0.7f },
-                { ParamIDs::highShelf, 0.85f },
-                { ParamIDs::damping,   0.25f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.15f },
+                { ParamIDs::highCut, 0.85f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.25f },
-                { ParamIDs::earlyOut, 0.55f },
-                { ParamIDs::lateOut,  0.4f },
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.25f },
 
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.55f },
-                { ParamIDs::seedDiffusion,     0.4f },
-                { ParamIDs::seedDelay,         0.2f },
-                { ParamIDs::seedPostDiffusion, 0.65f },
             }
         },
         {
             "Vintage Plate",
             {
-                { ParamIDs::inputMix, 0.28f },
-                { ParamIDs::lowCut,   0.4f },
-                { ParamIDs::highCut,  0.65f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.03f },
+                { ParamIDs::bandwidth, 0.70f },
+                { ParamIDs::diffusion, 0.70f },
 
-                { ParamIDs::predelay,  0.02f },
-                { ParamIDs::size,      0.45f },
-                { ParamIDs::decay,     0.55f },
-                { ParamIDs::diffusion, 0.7f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.45f },
+                { ParamIDs::decay, 0.55f },
+                { ParamIDs::decayDiffusion, 0.75f },
+                { ParamIDs::damping, 0.50f },
 
-                { ParamIDs::modAmount, 0.25f },
-                { ParamIDs::modRate,   0.18f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.25f },
+                { ParamIDs::modRate, 0.18f },
 
-                { ParamIDs::lowShelf,  0.78f },
-                { ParamIDs::highShelf, 0.65f },
-                { ParamIDs::damping,   0.5f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.20f },
+                { ParamIDs::highCut, 0.55f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.3f },
-                { ParamIDs::earlyOut, 0.5f },
-                { ParamIDs::lateOut,  0.62f },
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.30f },
 
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.75f },
-                { ParamIDs::seedDiffusion,     0.45f },
-                { ParamIDs::seedDelay,         0.6f },
-                { ParamIDs::seedPostDiffusion, 0.2f },
             }
         },
         {
             "Long Plate",
             {
-                { ParamIDs::inputMix, 0.22f },
-                { ParamIDs::lowCut,   0.4f },
-                { ParamIDs::highCut,  0.8f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.10f },
+                { ParamIDs::bandwidth, 0.80f },
+                { ParamIDs::diffusion, 0.80f },
 
-                { ParamIDs::predelay,  0.05f },
-                { ParamIDs::size,      0.65f },
-                { ParamIDs::decay,     0.85f },
-                { ParamIDs::diffusion, 0.8f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.65f },
+                { ParamIDs::decay, 0.85f },
+                { ParamIDs::decayDiffusion, 0.85f },
+                { ParamIDs::damping, 0.35f },
 
-                { ParamIDs::modAmount, 0.3f },
-                { ParamIDs::modRate,   0.15f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.30f },
+                { ParamIDs::modRate, 0.15f },
 
-                { ParamIDs::lowShelf,  0.75f },
-                { ParamIDs::highShelf, 0.75f },
-                { ParamIDs::damping,   0.35f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.15f },
+                { ParamIDs::highCut, 0.75f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.5f },
-                { ParamIDs::earlyOut, 0.4f },
-                { ParamIDs::lateOut,  0.75f },
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.50f },
 
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.35f },
-                { ParamIDs::seedDiffusion,     0.5f },
-                { ParamIDs::seedDelay,         0.65f },
-                { ParamIDs::seedPostDiffusion, 0.45f },
             }
         },
         {
             "Percussion Plate",
             {
-                { ParamIDs::inputMix, 0.35f },
-                { ParamIDs::lowCut,   0.5f },
-                { ParamIDs::highCut,  0.9f },
-
-                { ParamIDs::predelay,  0.0f },
-                { ParamIDs::size,      0.15f },
-                { ParamIDs::decay,     0.2f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.0f },
+                { ParamIDs::bandwidth, 0.85f },
                 { ParamIDs::diffusion, 0.95f },
 
-                { ParamIDs::modAmount, 0.05f },
-                { ParamIDs::modRate,   0.35f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.15f },
+                { ParamIDs::decay, 0.20f },
+                { ParamIDs::decayDiffusion, 0.90f },
+                { ParamIDs::damping, 0.15f },
 
-                { ParamIDs::lowShelf,  0.55f },
-                { ParamIDs::highShelf, 0.9f },
-                { ParamIDs::damping,   0.15f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.05f },
+                { ParamIDs::modRate, 0.35f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.4f },
-                { ParamIDs::earlyOut, 0.65f },
-                { ParamIDs::lateOut,  0.35f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.20f },
+                { ParamIDs::highCut, 0.90f },
 
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.40f },
+
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.85f },
-                { ParamIDs::seedDiffusion,     0.25f },
-                { ParamIDs::seedDelay,         0.9f },
-                { ParamIDs::seedPostDiffusion, 0.1f },
             }
         },
         {
             "Ambient Plate",
             {
-                { ParamIDs::inputMix, 0.25f },
-                { ParamIDs::lowCut,   0.4f },
-                { ParamIDs::highCut,  0.78f },
-
-                { ParamIDs::predelay,  0.04f },
-                { ParamIDs::size,      0.55f },
-                { ParamIDs::decay,     0.7f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.08f },
+                { ParamIDs::bandwidth, 0.80f },
                 { ParamIDs::diffusion, 0.82f },
 
-                { ParamIDs::modAmount, 0.4f },
-                { ParamIDs::modRate,   0.3f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.55f },
+                { ParamIDs::decay, 0.70f },
+                { ParamIDs::decayDiffusion, 0.85f },
+                { ParamIDs::damping, 0.40f },
 
-                { ParamIDs::lowShelf,  0.7f },
-                { ParamIDs::highShelf, 0.78f },
-                { ParamIDs::damping,   0.4f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.40f },
+                { ParamIDs::modRate, 0.30f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.6f },
-                { ParamIDs::earlyOut, 0.45f },
-                { ParamIDs::lateOut,  0.7f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.15f },
+                { ParamIDs::highCut, 0.78f },
 
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.60f },
+
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.5f },
-                { ParamIDs::seedDiffusion,     0.8f },
-                { ParamIDs::seedDelay,         0.35f },
-                { ParamIDs::seedPostDiffusion, 0.55f },
             }
         },
         {
             "Studio Plate",
             {
-                { ParamIDs::inputMix, 0.25f },
-                { ParamIDs::lowCut,   0.42f },
-                { ParamIDs::highCut,  0.82f },
-
-                { ParamIDs::predelay,  0.02f },
-                { ParamIDs::size,      0.42f },
-                { ParamIDs::decay,     0.5f },
+                // ---- Input ----
+                { ParamIDs::inputLevel, 0.50f },
+                { ParamIDs::predelay, 0.03f },
+                { ParamIDs::bandwidth, 0.85f },
                 { ParamIDs::diffusion, 0.78f },
 
-                { ParamIDs::modAmount, 0.2f },
-                { ParamIDs::modRate,   0.25f },
+                // ---- Plate ----
+                { ParamIDs::size, 0.42f },
+                { ParamIDs::decay, 0.50f },
+                { ParamIDs::decayDiffusion, 0.85f },
+                { ParamIDs::damping, 0.30f },
 
-                { ParamIDs::lowShelf,  0.75f },
-                { ParamIDs::highShelf, 0.85f },
-                { ParamIDs::damping,   0.3f },
+                // ---- Modulation ----
+                { ParamIDs::modDepth, 0.20f },
+                { ParamIDs::modRate, 0.25f },
 
-                { ParamIDs::mix,      1.0f },
-                { ParamIDs::width,    0.35f },
-                { ParamIDs::earlyOut, 0.55f },
-                { ParamIDs::lateOut,  0.62f },
+                // ---- Tone ----
+                { ParamIDs::lowCut, 0.18f },
+                { ParamIDs::highCut, 0.82f },
 
+                // ---- Output ----
+                { ParamIDs::mix, 1.0f },
+                { ParamIDs::width, 0.35f },
+
+                // ---- Performance ----
                 { ParamIDs::freeze, 0.0f },
                 { ParamIDs::bypass, 0.0f },
-
-                { ParamIDs::seedTap,           0.4f },
-                { ParamIDs::seedDiffusion,     0.5f },
-                { ParamIDs::seedDelay,         0.6f },
-                { ParamIDs::seedPostDiffusion, 0.45f },
             }
         },
     };

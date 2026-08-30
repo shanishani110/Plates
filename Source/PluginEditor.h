@@ -1,15 +1,16 @@
 /*
     PluginEditor.h
     ---------------
-    Plates' interface -- a compact single-view panel matching the smaller,
-    classic-plate-reverb control set described in PluginProcessor.h: one
-    row of the controls you reach for while listening (Input / Plate /
-    Output), a second row of the deeper tone/texture controls you set
-    once and leave (Modulation / Tone), and the Freeze/Bypass/Reseed
-    performance switches pinned below both rows so they're always
-    visible -- same overall shape as CloudShade's editor, just with five
-    zones instead of seven since Plates exposes 16 knobs/faders rather
-    than 25.
+    Plates' interface -- a compact single-view panel matching the new,
+    16-parameter Dattorro-topology control set described in
+    PluginProcessor.h: one row of the controls you reach for while
+    listening (Input / Plate / Output), a second row of the deeper
+    tone/texture controls you set once and leave (Modulation / Tone),
+    and the Freeze/Bypass performance switches pinned below both rows so
+    they're always visible -- same overall shape as CloudShade's editor,
+    just with five zones instead of seven, and no Reseed button: Dattorro's
+    fixed topology has no per-instance texture seed for one to reroll (see
+    PluginProcessor.h's big comment).
 
     The header carries "SHANI ARSHAD" centred above the "PLATES" wordmark
     at all times, plus the small "i" About button in the corner -- same
@@ -125,19 +126,19 @@ private:
 
     // ---- Row 1: Input ----
     juce::Label inputTitle;
-    KnobWithLabel inputMixKnob, lowCutKnob, highCutKnob;
+    KnobWithLabel inputLevelKnob, predelayKnob, bandwidthKnob, diffusionKnob;
 
     // ---- Row 1: Plate ----
     juce::Label plateTitle;
-    KnobWithLabel predelayKnob, sizeKnob, decayKnob, diffusionKnob;
+    KnobWithLabel sizeKnob, decayKnob, decayDiffusionKnob, dampingKnob;
 
     // ---- Row 1: Output ----
     juce::Label outputTitle;
-    juce::Slider mixSlider, widthSlider, earlyOutSlider, lateOutSlider;
-    juce::Label mixLabel, widthLabel, earlyOutLabel, lateOutLabel;
+    juce::Slider mixSlider, widthSlider;
+    juce::Label mixLabel, widthLabel;
 
-    // Persistent "NN%" readout above the Mix fader -- unlike the other
-    // faders (which only show their value in the drag popup), Mix always
+    // Persistent "NN%" readout above the Mix fader -- unlike the Width
+    // fader (which only shows its value in the drag popup), Mix always
     // shows its current percentage so you can read the dry/wet balance
     // at a glance. Kept in sync with the slider (both user drags AND
     // host automation/preset loads) via mixSlider.onValueChange -- see
@@ -146,26 +147,27 @@ private:
 
     // ---- Row 2: Modulation ----
     juce::Label modulationTitle;
-    KnobWithLabel modAmountKnob, modRateKnob;
+    KnobWithLabel modDepthKnob, modRateKnob;
 
-    // ---- Row 2: Tone ----
+    // ---- Row 2: Tone -- post-tank Low Cut/High Cut trim, this plugin's
+    // own addition (not part of Dattorro's design -- see
+    // PluginProcessor.h) ----
     juce::Label toneTitle;
-    KnobWithLabel lowShelfKnob, highShelfKnob, dampingKnob;
+    KnobWithLabel lowCutKnob, highCutKnob;
 
     // ---- Performance (always visible, below both rows) ----
     juce::Label performanceCaption;
     juce::ToggleButton freezeSwitch, bypassSwitch;
     juce::Label freezeLabel, bypassLabel;
-    juce::TextButton reseedButton;
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
 
-    std::unique_ptr<SliderAttachment> inputMixAttachment, lowCutAttachment, highCutAttachment,
-                                       predelayAttachment, sizeAttachment, decayAttachment, diffusionAttachment,
-                                       modAmountAttachment, modRateAttachment,
-                                       lowShelfAttachment, highShelfAttachment, dampingAttachment,
-                                       mixAttachment, widthAttachment, earlyOutAttachment, lateOutAttachment;
+    std::unique_ptr<SliderAttachment> inputLevelAttachment, predelayAttachment, bandwidthAttachment, diffusionAttachment,
+                                       sizeAttachment, decayAttachment, decayDiffusionAttachment, dampingAttachment,
+                                       modDepthAttachment, modRateAttachment,
+                                       lowCutAttachment, highCutAttachment,
+                                       mixAttachment, widthAttachment;
     std::unique_ptr<ButtonAttachment> freezeAttachment, bypassAttachment;
 
     // ---- ABOUT screen -- see AboutView.h. Same "flip the whole UI"

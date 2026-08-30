@@ -3,12 +3,13 @@
 
 namespace
 {
-    const juce::String descriptionText = "Classic Plate Reverb -- CloudSeed Engine";
+    const juce::String descriptionText = "Classic Plate Reverb -- Dattorro Engine";
 
     const juce::String licenseText =
-        "Reverb core (c) Ghost Note Audio, used under the MIT License -- "
-        "Plates is an independent product built on their open-source "
-        "CloudSeedCore engine.";
+        "Reverb engine built from the published topology in "
+        "Jon Dattorro's 1997 AES paper \"Effect Design Part 1: "
+        "Reverberator and Other Filters\" -- an independent implementation, "
+        "not derived from any third-party reverb library.";
 }
 
 //==============================================================================
@@ -74,9 +75,9 @@ void AboutView::paint (juce::Graphics& g)
 
     content.removeFromTop (16.0f);
 
-    // ---- Engine license credit -- per Ghost Note Audio's own README
-    // request, and the MIT license's attribution requirement (see
-    // Source/cloudseed-core/LICENSE.txt). ----
+    // ---- Engine credit -- Plates' reverb is a from-scratch
+    // implementation of Dattorro's published plate design, so this
+    // credits the paper rather than any third-party library. ----
     g.setColour (PlatesColours::muted);
     g.setFont (juce::Font (juce::FontOptions (11.0f)));
     g.drawFittedText (licenseText, content.toNearestInt(), juce::Justification::centredTop, 4);

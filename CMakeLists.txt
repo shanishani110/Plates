@@ -56,29 +56,19 @@ target_sources(Plates PRIVATE
     Source/PluginEditor.cpp
     Source/CustomLookAndFeel.cpp
     Source/AboutView.cpp
-    Source/cloudseed-core/Parameters.cpp
-    # Biquad and RandomBuffer are the two pieces of the vendored engine that
-    # aren't header-only -- their function bodies live in these .cpp files,
-    # not in the .h files that declare them. Every other cloudseed-core
-    # class (ReverbController, ReverbChannel, DelayLine, ...) is implemented
-    # entirely inline in its header, so it didn't need an entry here -- but
-    # these two do, or the linker has no code to find for them. Same
-    # vendored engine CloudShade uses -- see Source/cloudseed-core/LICENSE.txt.
-    Source/cloudseed-core/DSP/Biquad.cpp
-    Source/cloudseed-core/DSP/RandomBuffer.cpp)
+    # Plates' reverb is now a from-scratch implementation of Jon
+    # Dattorro's published plate topology (see Source/PlateEngine/
+    # DattorroPlate.h's own header comment) -- it no longer uses the
+    # vendored CloudSeedCore engine at all. PlateDSPPrimitives.h and
+    # DattorroPlate.h are header-only and pulled in via #include, so
+    # DattorroPlate.cpp is the only compile unit PlateEngine needs here.
+    Source/PlateEngine/DattorroPlate.cpp)
 
 target_compile_definitions(Plates PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
-    JUCE_DISPLAY_SPLASH_SCREEN=0
-    # Required by the vendored CloudSeedCore engine (Source/cloudseed-core)
-    # -- BUFFER_SIZE is the fixed internal chunk size ReverbController::
-    # Process() processes audio in, MAX_STR_SIZE bounds a couple of fixed
-    # char buffers in its parameter-label plumbing. Both come straight
-    # from CloudSeedCore's own README build instructions.
-    BUFFER_SIZE=2048
-    MAX_STR_SIZE=32)
+    JUCE_DISPLAY_SPLASH_SCREEN=0)
 
 target_link_libraries(Plates PRIVATE
     juce::juce_audio_utils

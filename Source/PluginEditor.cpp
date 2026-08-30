@@ -81,23 +81,22 @@ PlatesAudioProcessorEditor::PlatesAudioProcessorEditor (PlatesAudioProcessor& p)
 
     // ---- Row 1: Input ----
     setupZoneTitle (inputTitle, "INPUT");
-    setupKnob (inputMixKnob, "Input\nMix");
-    setupKnob (lowCutKnob,   "Low\nCut");
-    setupKnob (highCutKnob,  "High\nCut");
+    setupKnob (inputLevelKnob, "Level");
+    setupKnob (predelayKnob,   "Pre-\ndelay");
+    setupKnob (bandwidthKnob,  "Band-\nwidth");
+    setupKnob (diffusionKnob,  "Diffu-\nsion");
 
     // ---- Row 1: Plate ----
     setupZoneTitle (plateTitle, "PLATE");
-    setupKnob (predelayKnob,  "Pre-\ndelay");
-    setupKnob (sizeKnob,      "Size");
-    setupKnob (decayKnob,     "Decay");
-    setupKnob (diffusionKnob, "Diffu-\nsion");
+    setupKnob (sizeKnob,           "Size");
+    setupKnob (decayKnob,          "Decay");
+    setupKnob (decayDiffusionKnob, "Decay\nDiffu.");
+    setupKnob (dampingKnob,        "Damp-\ning");
 
     // ---- Row 1: Output ----
     setupZoneTitle (outputTitle, "OUTPUT");
-    setupFader (mixSlider,      mixLabel,      "Mix");
-    setupFader (widthSlider,    widthLabel,    "Width");
-    setupFader (earlyOutSlider, earlyOutLabel, "Early");
-    setupFader (lateOutSlider,  lateOutLabel,  "Late");
+    setupFader (mixSlider,   mixLabel,   "Mix");
+    setupFader (widthSlider, widthLabel, "Width");
 
     // Mix's persistent "NN%" readout -- see the member comment in
     // PluginEditor.h. onValueChange fires for BOTH a manual drag and a
@@ -119,14 +118,13 @@ PlatesAudioProcessorEditor::PlatesAudioProcessorEditor (PlatesAudioProcessor& p)
 
     // ---- Row 2: Modulation ----
     setupZoneTitle (modulationTitle, "MODULATION");
-    setupKnob (modAmountKnob, "Mod\nAmount");
-    setupKnob (modRateKnob,   "Mod\nRate");
+    setupKnob (modDepthKnob, "Mod\nDepth");
+    setupKnob (modRateKnob,  "Mod\nRate");
 
     // ---- Row 2: Tone ----
     setupZoneTitle (toneTitle, "TONE");
-    setupKnob (lowShelfKnob,  "Low\nShelf");
-    setupKnob (highShelfKnob, "High\nShelf");
-    setupKnob (dampingKnob,   "Damp-\ning");
+    setupKnob (lowCutKnob,  "Low\nCut");
+    setupKnob (highCutKnob, "High\nCut");
 
     // ---- Performance (always visible) ----
     performanceCaption.setText ("PERFORMANCE", juce::dontSendNotification);
@@ -138,33 +136,26 @@ PlatesAudioProcessorEditor::PlatesAudioProcessorEditor (PlatesAudioProcessor& p)
     setupSwitch (freezeSwitch, freezeLabel, "Freeze");
     setupSwitch (bypassSwitch, bypassLabel, "Bypass");
 
-    reseedButton.setButtonText ("Reseed");
-    reseedButton.setTooltip ("Roll new random values into the plate's diffusion texture seeds");
-    reseedButton.onClick = [this] { processorRef.reseedTexture(); };
-    addAndMakeVisible (reseedButton);
-
     // ---- Parameter attachments ----
     auto& state = processorRef.apvts;
-    inputMixAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::inputMix, inputMixKnob.slider);
-    lowCutAttachment   = std::make_unique<SliderAttachment> (state, ParamIDs::lowCut,   lowCutKnob.slider);
-    highCutAttachment  = std::make_unique<SliderAttachment> (state, ParamIDs::highCut,  highCutKnob.slider);
+    inputLevelAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::inputLevel, inputLevelKnob.slider);
+    predelayAttachment   = std::make_unique<SliderAttachment> (state, ParamIDs::predelay,   predelayKnob.slider);
+    bandwidthAttachment  = std::make_unique<SliderAttachment> (state, ParamIDs::bandwidth,  bandwidthKnob.slider);
+    diffusionAttachment  = std::make_unique<SliderAttachment> (state, ParamIDs::diffusion,  diffusionKnob.slider);
 
-    predelayAttachment  = std::make_unique<SliderAttachment> (state, ParamIDs::predelay,  predelayKnob.slider);
-    sizeAttachment      = std::make_unique<SliderAttachment> (state, ParamIDs::size,      sizeKnob.slider);
-    decayAttachment      = std::make_unique<SliderAttachment> (state, ParamIDs::decay,     decayKnob.slider);
-    diffusionAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::diffusion, diffusionKnob.slider);
+    sizeAttachment           = std::make_unique<SliderAttachment> (state, ParamIDs::size,           sizeKnob.slider);
+    decayAttachment          = std::make_unique<SliderAttachment> (state, ParamIDs::decay,          decayKnob.slider);
+    decayDiffusionAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::decayDiffusion, decayDiffusionKnob.slider);
+    dampingAttachment        = std::make_unique<SliderAttachment> (state, ParamIDs::damping,        dampingKnob.slider);
 
-    modAmountAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::modAmount, modAmountKnob.slider);
-    modRateAttachment   = std::make_unique<SliderAttachment> (state, ParamIDs::modRate,   modRateKnob.slider);
+    modDepthAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::modDepth, modDepthKnob.slider);
+    modRateAttachment  = std::make_unique<SliderAttachment> (state, ParamIDs::modRate,  modRateKnob.slider);
 
-    lowShelfAttachment  = std::make_unique<SliderAttachment> (state, ParamIDs::lowShelf,  lowShelfKnob.slider);
-    highShelfAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::highShelf, highShelfKnob.slider);
-    dampingAttachment   = std::make_unique<SliderAttachment> (state, ParamIDs::damping,   dampingKnob.slider);
+    lowCutAttachment  = std::make_unique<SliderAttachment> (state, ParamIDs::lowCut,  lowCutKnob.slider);
+    highCutAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::highCut, highCutKnob.slider);
 
-    mixAttachment      = std::make_unique<SliderAttachment> (state, ParamIDs::mix,      mixSlider);
-    widthAttachment     = std::make_unique<SliderAttachment> (state, ParamIDs::width,    widthSlider);
-    earlyOutAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::earlyOut, earlyOutSlider);
-    lateOutAttachment  = std::make_unique<SliderAttachment> (state, ParamIDs::lateOut,  lateOutSlider);
+    mixAttachment   = std::make_unique<SliderAttachment> (state, ParamIDs::mix,   mixSlider);
+    widthAttachment = std::make_unique<SliderAttachment> (state, ParamIDs::width, widthSlider);
 
     freezeAttachment = std::make_unique<ButtonAttachment> (state, ParamIDs::freeze, freezeSwitch);
     bypassAttachment = std::make_unique<ButtonAttachment> (state, ParamIDs::bypass, bypassSwitch);
@@ -525,13 +516,23 @@ void PlatesAudioProcessorEditor::resized()
     panelInner.removeFromTop (14);
     auto row2 = panelInner;
 
-    inputZone = row1.removeFromLeft (190);
+    // Input (4 knobs) and Plate (4 knobs) get the lion's share of row 1;
+    // Output only holds two faders now (Mix/Width -- Early/Late Out had
+    // no equivalent once CloudSeedCore's separate early-reflections/tank
+    // split was replaced by Dattorro's single figure-eight tank), so it
+    // gets a narrower slot.
+    inputZone = row1.removeFromLeft (250);
     row1.removeFromLeft (10);
-    outputZone = row1.removeFromRight (220);
+    outputZone = row1.removeFromRight (150);
     row1.removeFromRight (10);
     plateZone = row1; // takes whatever's left
 
-    modulationZone = row2.removeFromLeft (300);
+    // Modulation and Tone both hold exactly two knobs now (Tone lost its
+    // third slot when the old lowShelf/highShelf/damping trio became
+    // Damping-in-Plate plus the new Low Cut/High Cut trim here), so an
+    // even split suits both better than the old 300/remainder ratio.
+    const int row2Half = (row2.getWidth() - 10) / 2;
+    modulationZone = row2.removeFromLeft (row2Half);
     row2.removeFromLeft (10);
     toneZone = row2;
 
@@ -564,47 +565,45 @@ void PlatesAudioProcessorEditor::resized()
     // ---- Input ----
     {
         auto content = zoneContent (inputZone, inputTitle);
-        const int w = content.getWidth() / 3;
-        layoutKnob (inputMixKnob, content.removeFromLeft (w));
-        layoutKnob (lowCutKnob,   content.removeFromLeft (w));
-        layoutKnob (highCutKnob,  content);
+        const int w = content.getWidth() / 4;
+        layoutKnob (inputLevelKnob, content.removeFromLeft (w));
+        layoutKnob (predelayKnob,   content.removeFromLeft (w));
+        layoutKnob (bandwidthKnob,  content.removeFromLeft (w));
+        layoutKnob (diffusionKnob,  content);
     }
 
     // ---- Plate ----
     {
         auto content = zoneContent (plateZone, plateTitle);
         const int w = content.getWidth() / 4;
-        layoutKnob (predelayKnob,  content.removeFromLeft (w));
-        layoutKnob (sizeKnob,      content.removeFromLeft (w));
-        layoutKnob (decayKnob,     content.removeFromLeft (w));
-        layoutKnob (diffusionKnob, content);
+        layoutKnob (sizeKnob,           content.removeFromLeft (w));
+        layoutKnob (decayKnob,          content.removeFromLeft (w));
+        layoutKnob (decayDiffusionKnob, content.removeFromLeft (w));
+        layoutKnob (dampingKnob,        content);
     }
 
     // ---- Output ----
     {
         auto content = zoneContent (outputZone, outputTitle);
-        const int w = content.getWidth() / 4;
-        layoutFader (mixSlider, mixLabel, content.removeFromLeft (w), &mixValueLabel);
-        layoutFader (widthSlider,    widthLabel,    content.removeFromLeft (w));
-        layoutFader (earlyOutSlider, earlyOutLabel, content.removeFromLeft (w));
-        layoutFader (lateOutSlider,  lateOutLabel,  content);
+        const int w = content.getWidth() / 2;
+        layoutFader (mixSlider,   mixLabel,   content.removeFromLeft (w), &mixValueLabel);
+        layoutFader (widthSlider, widthLabel, content);
     }
 
     // ---- Modulation ----
     {
         auto content = zoneContent (modulationZone, modulationTitle);
         const int w = content.getWidth() / 2;
-        layoutKnob (modAmountKnob, content.removeFromLeft (w));
-        layoutKnob (modRateKnob,   content);
+        layoutKnob (modDepthKnob, content.removeFromLeft (w));
+        layoutKnob (modRateKnob,  content);
     }
 
     // ---- Tone ----
     {
         auto content = zoneContent (toneZone, toneTitle);
-        const int w = content.getWidth() / 3;
-        layoutKnob (lowShelfKnob,  content.removeFromLeft (w));
-        layoutKnob (highShelfKnob, content.removeFromLeft (w));
-        layoutKnob (dampingKnob,   content);
+        const int w = content.getWidth() / 2;
+        layoutKnob (lowCutKnob,  content.removeFromLeft (w));
+        layoutKnob (highCutKnob, content);
     }
 
     // ---- Performance (always visible, below both rows) ----
@@ -614,7 +613,7 @@ void PlatesAudioProcessorEditor::resized()
         footer.removeFromTop (6);
 
         auto switchesRow = footer;
-        const int w = switchesRow.getWidth() / 3;
+        const int w = switchesRow.getWidth() / 2;
 
         auto layoutFooterSwitch = [] (juce::ToggleButton& button, juce::Label& label, juce::Rectangle<int> slot)
         {
@@ -624,11 +623,7 @@ void PlatesAudioProcessorEditor::resized()
         };
 
         layoutFooterSwitch (freezeSwitch, freezeLabel, switchesRow.removeFromLeft (w));
-        layoutFooterSwitch (bypassSwitch, bypassLabel, switchesRow.removeFromLeft (w));
-
-        auto reseedSlot = switchesRow;
-        reseedSlot.removeFromBottom (14); // matches the switches' label-row height, so Reseed lines up with them even though it has no separate label
-        reseedButton.setBounds (reseedSlot.withSizeKeepingCentre (72, 24));
+        layoutFooterSwitch (bypassSwitch, bypassLabel, switchesRow);
     }
 }
 

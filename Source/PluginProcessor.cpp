@@ -1,22 +1,36 @@
 /*
     PluginProcessor.cpp
     --------------------
-    See the big comment at the top of PluginProcessor.h for how Plates'
-    small, classic-plate-reverb knob set maps onto Ghost Note Audio's
-    CloudSeedCore engine, and why each fixed/default value was chosen.
+    See the big comment at the top of PluginProcessor.h for what changed
+    when Plates moved from the CloudSeedCore-engine-retuned-for-plate-
+    character approach to a real, from-scratch Dattorro topology (see
+    Source/PlateEngine/DattorroPlate.h for the engine itself, and that
+    file's own header comment for exactly which numbers are Dattorro's
+    own verified design constants vs. this plugin's own additions).
 */
 
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "Presets.h"
-#include <limits>
 #include <cmath>
 
-// Parameter is a namespace of plain int constants (Cloudseed::Parameter::
-// InputMix, etc. -- see cloudseed-core/Parameters.h). A namespace alias
-// makes "Parameter" mean "Cloudseed::Parameter" here, so every call site
-// below can write the short form.
-namespace Parameter = Cloudseed::Parameter;
+//==============================================================================
+namespace
+{
+    // Standard one-pole lowpass coefficient for a given cutoff frequency,
+    // used to tune the post-tank Low Cut / High Cut trim filters (see
+    // PluginProcessor.h -- these are this plugin's own addition, not part
+    // of Dattorro's design). c close to 1.0 lets almost everything through
+    // (cutoff near Nyquist); c close to 0.0 heavily smooths (cutoff near
+    // DC). Same formula PlateDSPPrimitives.h's own header comment
+    // describes for OnePoleFilter, just solved for a target -3dB point
+    // instead of used as a free knob.
+    float onePoleCoefficientForHz (float cutoffHz, float sampleRate)
+    {
+        const float clampedHz = juce::jlimit (1.0f, sampleRate * 0.49f, cutoffHz);
+        return 1.0f - std::exp (-2.0f * juce::MathConstants<float>::pi * clampedHz / sampleRate);
+    }
+}
 
 //==============================================================================
 PlatesAudioProcessor::PlatesAudioProcessor()
@@ -25,40 +39,29 @@ PlatesAudioProcessor::PlatesAudioProcessor()
                         .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "Parameters", createParameterLayout())
 {
-    // CloudSeedCore's ReverbController wants a samplerate at construction
-    // time; 48000 is just a safe starting guess -- prepareToPlay() below
-    // calls SetSamplerate() with the host's real rate before any audio
-    // actually flows.
-    reverb = std::make_unique<Cloudseed::ReverbController> (48000);
+    plate = std::make_unique<DattorroPlate>();
 
-    params.inputMix = apvts.getRawParameterValue (ParamIDs::inputMix);
-    params.lowCut   = apvts.getRawParameterValue (ParamIDs::lowCut);
-    params.highCut  = apvts.getRawParameterValue (ParamIDs::highCut);
+    params.inputLevel = apvts.getRawParameterValue (ParamIDs::inputLevel);
+    params.predelay   = apvts.getRawParameterValue (ParamIDs::predelay);
+    params.bandwidth  = apvts.getRawParameterValue (ParamIDs::bandwidth);
+    params.diffusion  = apvts.getRawParameterValue (ParamIDs::diffusion);
 
-    params.predelay  = apvts.getRawParameterValue (ParamIDs::predelay);
-    params.size      = apvts.getRawParameterValue (ParamIDs::size);
-    params.decay     = apvts.getRawParameterValue (ParamIDs::decay);
-    params.diffusion = apvts.getRawParameterValue (ParamIDs::diffusion);
+    params.size           = apvts.getRawParameterValue (ParamIDs::size);
+    params.decay          = apvts.getRawParameterValue (ParamIDs::decay);
+    params.decayDiffusion = apvts.getRawParameterValue (ParamIDs::decayDiffusion);
+    params.damping        = apvts.getRawParameterValue (ParamIDs::damping);
 
-    params.modAmount = apvts.getRawParameterValue (ParamIDs::modAmount);
-    params.modRate   = apvts.getRawParameterValue (ParamIDs::modRate);
+    params.modDepth = apvts.getRawParameterValue (ParamIDs::modDepth);
+    params.modRate  = apvts.getRawParameterValue (ParamIDs::modRate);
 
-    params.lowShelf  = apvts.getRawParameterValue (ParamIDs::lowShelf);
-    params.highShelf = apvts.getRawParameterValue (ParamIDs::highShelf);
-    params.damping   = apvts.getRawParameterValue (ParamIDs::damping);
+    params.lowCut  = apvts.getRawParameterValue (ParamIDs::lowCut);
+    params.highCut = apvts.getRawParameterValue (ParamIDs::highCut);
 
-    params.mix      = apvts.getRawParameterValue (ParamIDs::mix);
-    params.width    = apvts.getRawParameterValue (ParamIDs::width);
-    params.earlyOut = apvts.getRawParameterValue (ParamIDs::earlyOut);
-    params.lateOut  = apvts.getRawParameterValue (ParamIDs::lateOut);
+    params.mix   = apvts.getRawParameterValue (ParamIDs::mix);
+    params.width = apvts.getRawParameterValue (ParamIDs::width);
 
     params.freeze = apvts.getRawParameterValue (ParamIDs::freeze);
     params.bypass = apvts.getRawParameterValue (ParamIDs::bypass);
-
-    params.seedTap           = apvts.getRawParameterValue (ParamIDs::seedTap);
-    params.seedDiffusion     = apvts.getRawParameterValue (ParamIDs::seedDiffusion);
-    params.seedDelay         = apvts.getRawParameterValue (ParamIDs::seedDelay);
-    params.seedPostDiffusion = apvts.getRawParameterValue (ParamIDs::seedPostDiffusion);
 }
 
 PlatesAudioProcessor::~PlatesAudioProcessor() = default;
@@ -68,50 +71,70 @@ void PlatesAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 {
     currentSampleRate = sampleRate;
 
+    // Silent stand-in input fed to the engine while Freeze is on -- see
+    // pushParametersToEngine() and processBlock() below. Cheap either
+    // way (setSize() is already a no-op if the size hasn't changed), so
+    // this always runs, even on the early-out below.
     silenceBuffer.setSize (1, samplesPerBlock);
     silenceBuffer.clear();
 
+    // Sized (and, like silenceBuffer above, resized) unconditionally on
+    // every prepareToPlay() call, even the redundant-same-config ones the
+    // early-out below skips past -- cheap either way, and keeps it
+    // correctly sized for whatever samplesPerBlock the host is using
+    // right now. See processBlock() for how it's actually used.
     dryScratchBuffer.setSize (2, samplesPerBlock);
 
     // Some hosts call prepareToPlay() again with the EXACT same sample
     // rate and block size it already had -- Cubase does this as a side
-    // effect of some of its own internal track reconfiguration (this bit
-    // CloudShade for real -- see that project's own history), completely
-    // unrelated to the audio format actually changing. When that
-    // happens, skip re-priming the engine from scratch.
+    // effect of some of its own internal track reconfiguration (e.g.
+    // moving a track in or out of ASIO-Guard when it's armed/disarmed),
+    // completely unrelated to the audio format actually changing. When
+    // that happens, skip re-priming the engine from scratch: plate->reset()
+    // would cut off whatever reverb tail is currently ringing out for no
+    // reason. A genuine sample-rate or block-size change still always
+    // goes through the full re-prime below. Same fix CloudShade needed
+    // after a real user-reported Cubase bug.
     if (sampleRate == lastPreparedSampleRate && samplesPerBlock == lastPreparedSamplesPerBlock)
         return;
 
     lastPreparedSampleRate = sampleRate;
     lastPreparedSamplesPerBlock = samplesPerBlock;
 
-    reverb->SetSamplerate ((int) sampleRate);
-    reverb->ClearBuffers();
+    // Allocates every delay buffer DattorroPlate will ever need at this
+    // sample rate -- see DattorroPlate::prepare()'s own comment. Nothing
+    // in pushParametersToEngine() or processBlock() allocates after this.
+    plate->prepare (sampleRate, samplesPerBlock);
+    plate->reset();
 
-    pushFixedParametersToEngine();
-
-    // Forget whatever was previously sent for the live parameters, so the
-    // very next processBlock() does one full push to bring the freshly
-    // (re)configured engine fully up to date -- see setEngineParameter().
-    lastSentValue.fill (std::numeric_limits<float>::quiet_NaN());
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        lowCutLowpassState[ch].reset();
+        highCutFilter[ch].reset();
+    }
 }
 
 void PlatesAudioProcessor::releaseResources()
 {
-    // Deliberately does NOT call reverb->ClearBuffers() here -- see
-    // CloudShade's PluginProcessor.cpp for the full story of why an
-    // unconditional clear here caused an audible click under Cubase's
-    // ASIO-Guard track-selection behaviour. releaseResources() means
-    // "the host is pausing/stopping playback", not "the audio format is
-    // changing" -- a genuine format change still clears everything
-    // correctly via prepareToPlay()'s own reverb->ClearBuffers() call.
+    // Deliberately does NOT call plate->reset() here. releaseResources()
+    // is "the host is pausing/stopping playback", not "the audio format
+    // is changing" -- some hosts (Cubase, as a side effect of moving a
+    // track in or out of ASIO-Guard on arm/disarm) call this and then
+    // resume moments later with the exact same sample rate and block
+    // size. Hard-zeroing every delay line's circulating state right then
+    // would be an abrupt cut of whatever reverb tail is currently ringing
+    // out. A genuine sample-rate or block-size change still clears
+    // everything correctly -- that path is prepareToPlay()'s plate->reset()
+    // call above, which still always runs when the format actually
+    // changes. Same rationale as CloudShade's own releaseResources().
 }
 
 #ifndef JucePlugin_PreferredChannelConfigurations
 bool PlatesAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // Stereo in, stereo out -- Plates doesn't support mono or surround
-    // configurations.
+    // Stereo out required; mono or stereo in allowed (mono gets
+    // duplicated into both sides going into the engine -- see
+    // processBlock()).
     if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
 
@@ -124,141 +147,44 @@ bool PlatesAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) c
 #endif
 
 //==============================================================================
-void PlatesAudioProcessor::pushFixedParametersToEngine()
+void PlatesAudioProcessor::pushParametersToEngine (bool frozen)
 {
-    // ---- Always-on flags -- every one of CloudSeedCore's 45 parameters
-    // has to be set to something, and these are the ones with no knob of
-    // their own. ----
-    reverb->SetParameter (Parameter::Interpolation, 1.0);       // best-quality interpolation, always
-    reverb->SetParameter (Parameter::LowCutEnabled, 1.0);
-    reverb->SetParameter (Parameter::HighCutEnabled, 1.0);
-    reverb->SetParameter (Parameter::TapEnabled, 1.0);
-    reverb->SetParameter (Parameter::EarlyDiffuseEnabled, 1.0);
-    reverb->SetParameter (Parameter::LateDiffuseEnabled, 1.0);
-    reverb->SetParameter (Parameter::EqLowShelfEnabled, 1.0);
-    reverb->SetParameter (Parameter::EqHighShelfEnabled, 1.0);
-    reverb->SetParameter (Parameter::EqLowpassEnabled, 1.0);
+    // ---- Real Dattorro parameters ----
+    plate->setPredelayMs (params.predelay->load() * 250.0f);        // 0..1 -> 0-250ms
+    plate->setBandwidth (params.bandwidth->load());
+    plate->setInputDiffusion (params.diffusion->load());
+    plate->setSize (params.size->load());
+    plate->setDamping (params.damping->load());
 
-    // Permanently zero the engine's OWN internal dry/wet blend -- Mix is
-    // a true crossfade done at the plugin level in processBlock(), same
-    // proven design as CloudShade's own Mix knob (see that project's
-    // PluginProcessor.cpp for the full reasoning).
-    reverb->SetParameter (Parameter::DryOut, 0.0);
+    // Freeze pushes Decay and Decay Diffusion to their maximum, same
+    // technique as CloudShade's Freeze pushing the CloudSeedCore tank's
+    // decay/diffuser feedback to 1.0 -- whatever's already circulating in
+    // the tank keeps circulating instead of decaying.
+    plate->setDecay (frozen ? 1.0f : params.decay->load());
+    plate->setDecayDiffusion (frozen ? 1.0f : params.decayDiffusion->load());
 
-    // ---- Early reflections -- fixed dense and SHORT. A plate doesn't
-    // have a spacious early-reflection field the way a room or hall
-    // does; the reflection off a driven metal sheet builds almost
-    // instantly and densely. TapCount 0.7 -> ~179 taps (dense), TapDecay
-    // 0.8 -> a fast, natural-feeling build, TapLength 0.15 -> ~160ms
-    // window (short, vs. CloudShade's own ~987ms cloud-scale value). ----
-    reverb->SetParameter (Parameter::TapCount, 0.7);
-    reverb->SetParameter (Parameter::TapDecay, 0.8);
-    reverb->SetParameter (Parameter::TapLength, 0.15);
+    // ---- This plugin's own additions ----
+    plate->setModDepth (params.modDepth->load());
 
-    // ---- Diffuser stage counts -- fixed near maximum on both stages.
-    // The Diffusion knob (see pushLiveParametersToEngine()) controls
-    // FEEDBACK/density feel; the number of allpass stages doing the
-    // actual smearing stays high and fixed, which is what gives a plate
-    // its dense, smooth, almost metallic decay rather than a countable
-    // series of echoes. ----
-    reverb->SetParameter (Parameter::EarlyDiffuseCount, 0.85); // ~11 stages
-    reverb->SetParameter (Parameter::LateDiffuseCount, 0.85);  // ~8 stages
+    const float modRateHz = 0.02f + params.modRate->load() * (4.0f - 0.02f); // 0..1 -> 0.02-4Hz
+    plate->setModRateHz (modRateHz);
 
-    // ---- Diffuser per-stage delay + mod -- fast/tight (short delay
-    // times build density quickly, the way a plate's own internal
-    // reflections do) and close to static (real plates have at most a
-    // faint warble, not a lush chorus-y movement). ----
-    reverb->SetParameter (Parameter::EarlyDiffuseDelay, 0.2);     // ~28ms
-    reverb->SetParameter (Parameter::EarlyDiffuseModAmount, 0.1);
-    reverb->SetParameter (Parameter::EarlyDiffuseModRate, 0.2);   // ~0.08Hz, subtle
-    reverb->SetParameter (Parameter::LateDiffuseDelay, 0.2);      // ~28ms
-    reverb->SetParameter (Parameter::LateDiffuseModAmount, 0.1);
-    reverb->SetParameter (Parameter::LateDiffuseModRate, 0.2);    // ~0.08Hz, subtle
+    // Post-tank Low Cut / High Cut trim -- applied in processBlock(),
+    // just tuned here. Low Cut is built as a highpass from "signal minus
+    // its own lowpass" (see lowCutLowpassState's declaration in the
+    // header), so it's the LOWPASS coefficient at the Low Cut frequency
+    // that's set here, same as High Cut's own filter.
+    const float lowCutHz  = 20.0f   + params.lowCut->load()  * (500.0f   - 20.0f);   // 0..1 -> 20-500Hz
+    const float highCutHz = 2000.0f + params.highCut->load() * (18000.0f - 2000.0f); // 0..1 -> 2000-18000Hz
 
-    // ---- Tank line count -- fixed at maximum (12 parallel lines) for
-    // the smoothest, densest possible late-field texture. ----
-    reverb->SetParameter (Parameter::LateLineCount, 1.0);
+    const float lowCutCoefficient  = onePoleCoefficientForHz (lowCutHz,  (float) currentSampleRate);
+    const float highCutCoefficient = onePoleCoefficientForHz (highCutHz, (float) currentSampleRate);
 
-    // Post-diffusion tank routing -- matches CloudShade's own good-
-    // sounding choice; there's no Pre/Post switch in this smaller
-    // control set.
-    reverb->SetParameter (Parameter::LateMode, 1.0);
-
-    // ---- Fixed EQ shelf frequencies -- the Low Shelf/High Shelf knobs
-    // each control that band's gain (see pushLiveParametersToEngine());
-    // the frequency each shelf sits at stays fixed here, tuned for a
-    // plate's own voicing rather than reusing CloudShade's cloud-tuned
-    // values. EqLowFreq 0.35 -> ~170Hz, EqHighFreq 0.5 -> ~5.1kHz. ----
-    reverb->SetParameter (Parameter::EqLowFreq, 0.35);
-    reverb->SetParameter (Parameter::EqHighFreq, 0.5);
-}
-
-void PlatesAudioProcessor::setEngineParameter (int paramId, double value)
-{
-    auto& cached = lastSentValue[(size_t) paramId];
-
-    // NaN never compares equal to anything, including another NaN -- so
-    // this is also how the very first call for a given paramId always
-    // gets through, since lastSentValue starts out entirely NaN (see
-    // prepareToPlay()).
-    if (value != (double) cached)
+    for (int ch = 0; ch < 2; ++ch)
     {
-        reverb->SetParameter (paramId, value);
-        cached = (float) value;
+        lowCutLowpassState[ch].setCoefficient (lowCutCoefficient);
+        highCutFilter[ch].setCoefficient (highCutCoefficient);
     }
-}
-
-void PlatesAudioProcessor::pushLiveParametersToEngine (bool frozen)
-{
-    // ---- Input ----
-    setEngineParameter (Parameter::InputMix, params.inputMix->load());
-    setEngineParameter (Parameter::LowCut,   params.lowCut->load());
-    setEngineParameter (Parameter::HighCut,  params.highCut->load());
-
-    // ---- Plate ----
-    setEngineParameter (Parameter::TapPredelay, params.predelay->load());
-    setEngineParameter (Parameter::LateLineSize, params.size->load());
-
-    // Diffusion drives both diffuser stages' FEEDBACK together -- one
-    // knob standing in for a pair, the same "combo knob" idea CloudShade
-    // uses for its own Mod knobs (see that project's big header comment).
-    // Freeze pushes both feedbacks to lossless (1.0) as well as the
-    // tank's decay below, so whatever's already diffusing/circulating
-    // keeps going instead of dying away.
-    setEngineParameter (Parameter::EarlyDiffuseFeedback, frozen ? 1.0 : params.diffusion->load());
-    setEngineParameter (Parameter::LateDiffuseFeedback,  frozen ? 1.0 : params.diffusion->load());
-
-    setEngineParameter (Parameter::LateLineDecay, frozen ? 1.0 : params.decay->load());
-
-    // ---- Modulation ----
-    setEngineParameter (Parameter::LateLineModAmount, params.modAmount->load());
-    setEngineParameter (Parameter::LateLineModRate,   params.modRate->load());
-
-    // ---- Tone ----
-    setEngineParameter (Parameter::EqLowGain,  params.lowShelf->load());
-    setEngineParameter (Parameter::EqHighGain, params.highShelf->load());
-
-    // Damping is INVERTED against the engine's own EqCutoff -- EqCutoff
-    // is a lowpass cutoff frequency (higher = brighter, less damped), but
-    // a real plate's damping control works the other way round: turning
-    // damping UP makes it DARKER. 1 - damping keeps the on-screen knob
-    // behaving the way anyone who's touched a real plate (or a plate
-    // plugin modelled on one) already expects.
-    setEngineParameter (Parameter::EqCutoff, 1.0 - params.damping->load());
-
-    // ---- Output ----
-    // DryOut itself is never pushed here -- it's permanently fixed at 0
-    // in pushFixedParametersToEngine() now that Mix is a true dry/wet
-    // crossfade done in processBlock().
-    setEngineParameter (Parameter::EqCrossSeed, params.width->load());
-    setEngineParameter (Parameter::EarlyOut, params.earlyOut->load());
-    setEngineParameter (Parameter::LateOut,  params.lateOut->load());
-
-    // ---- Texture seeds (rolled by the Reseed button, see reseedTexture()) ----
-    setEngineParameter (Parameter::SeedTap,           params.seedTap->load());
-    setEngineParameter (Parameter::SeedDiffusion,     params.seedDiffusion->load());
-    setEngineParameter (Parameter::SeedDelay,         params.seedDelay->load());
-    setEngineParameter (Parameter::SeedPostDiffusion, params.seedPostDiffusion->load());
 }
 
 //==============================================================================
@@ -268,6 +194,9 @@ void PlatesAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
     const int numSamples = buffer.getNumSamples();
 
+    // Clear any output channels beyond what we actually feed -- standard
+    // JUCE housekeeping for hosts that hand over more channels than the
+    // bus layout asked for.
     for (auto ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
         buffer.clear (ch, 0, numSamples);
 
@@ -276,10 +205,13 @@ void PlatesAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         return; // buffer already holds the untouched input -- true passthrough
 
     const bool frozen = params.freeze->load() > 0.5f;
-    pushLiveParametersToEngine (frozen);
+    pushParametersToEngine (frozen);
 
     const int numInputChannels = getTotalNumInputChannels();
 
+    // Mono-in hosts get their one channel duplicated into both sides
+    // going into the engine, same as feeding a mono source into any
+    // stereo effect.
     float* inL = numInputChannels >= 1 ? buffer.getWritePointer (0) : silenceBuffer.getWritePointer (0);
     float* inR = numInputChannels >= 2 ? buffer.getWritePointer (1) : inL;
 
@@ -288,21 +220,70 @@ void PlatesAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
     if (frozen)
     {
+        // Feed silence instead of the real input -- Decay/Decay Diffusion
+        // are already maxed out above, so whatever's already circulating
+        // in the tank keeps going without new material mixing in on top
+        // of it.
         inL = silenceBuffer.getWritePointer (0);
         inR = silenceBuffer.getWritePointer (0);
     }
 
-    // ---- Mix (dry/wet) -- same technique as CloudShade. Capture
-    // whatever's actually about to go INTO the engine before Process()
-    // overwrites the buffer in place (outL/outR alias inL/inR in the
-    // normal, non-Freeze case). ----
+    // ---- Mix (dry/wet) ----
+    // Capture whatever's actually about to go INTO the engine (the real
+    // input, or silence during Freeze -- inL/inR already reflect that)
+    // before the per-sample loop below overwrites outL/outR in place.
+    // Capturing from inL/inR rather than the raw input also means Freeze
+    // silences the dry side of the Mix blend too, consistently with the
+    // wet side. Same technique as CloudShade.
     dryScratchBuffer.copyFrom (0, 0, inL, numSamples);
     dryScratchBuffer.copyFrom (1, 0, inR, numSamples);
 
-    reverb->Process (inL, inR, outL, outR, numSamples);
+    // 0..1 -> 0-200%, so the default (raw 0.5) is unity gain -- see
+    // createParameterLayout().
+    const float inputLevelGain = params.inputLevel->load() * 2.0f;
+    // 0..1 -> 0-200% stereo-width multiplier on the wet signal's side
+    // component -- default (raw 0.5) is unity, i.e. the plate's own
+    // natural stereo image, untouched.
+    const float widthMultiplier = params.width->load() * 2.0f;
 
-    // Equal-power crossfade -- keeps perceived loudness roughly constant
-    // across the whole Mix sweep instead of dipping in the middle.
+    for (int i = 0; i < numSamples; ++i)
+    {
+        float wetL = inL[i] * inputLevelGain;
+        float wetR = inR[i] * inputLevelGain;
+
+        // Runs the sample through the full Dattorro topology in place --
+        // completely replaces wetL/wetR with the 100% wet output (see
+        // DattorroPlate::processStereo()'s own comment).
+        plate->processStereo (wetL, wetR);
+
+        // ---- Post-tank Low Cut / High Cut trim (this plugin's own
+        // addition, not part of Dattorro's design -- see
+        // PluginProcessor.h) ----
+        wetL = highCutFilter[0].process (wetL);
+        wetR = highCutFilter[1].process (wetR);
+
+        const float lowpassedL = lowCutLowpassState[0].process (wetL);
+        const float lowpassedR = lowCutLowpassState[1].process (wetR);
+        wetL -= lowpassedL; // highpass = signal minus its own lowpass
+        wetR -= lowpassedR;
+
+        // ---- Width -- mid-side, wet signal only ----
+        const float mid  = (wetL + wetR) * 0.5f;
+        const float side = (wetL - wetR) * 0.5f * widthMultiplier;
+        wetL = mid + side;
+        wetR = mid - side;
+
+        outL[i] = wetL;
+        outR[i] = wetR;
+    }
+
+    // Equal-power crossfade: dryGain and wetGain trace a quarter-circle
+    // against each other rather than a straight line, so the blend's
+    // perceived loudness stays roughly constant across the whole sweep
+    // instead of dipping in the middle the way dryGain = 1 - mix would.
+    // mix = 0 is fully dry, mix = 1 is fully wet -- 100% wet is Plates'
+    // default (see createParameterLayout()). Exactly CloudShade's own
+    // Mix technique.
     const float mix = params.mix->load();
     const float dryGain = std::cos (mix * juce::MathConstants<float>::halfPi);
     const float wetGain = std::sin (mix * juce::MathConstants<float>::halfPi);
@@ -333,11 +314,13 @@ bool PlatesAudioProcessor::isMidiEffect() const { return false; }
 
 double PlatesAudioProcessor::getTailLengthSeconds() const
 {
-    // CloudSeedCore's decay parameter tops out at 60 seconds -- report
-    // that as the worst case so hosts don't cut the tail off early, even
-    // though Plates' own Decay knob is tuned toward a much shorter,
-    // plate-appropriate range by default.
-    return 60.0;
+    // Dattorro's Decay parameter is a feedback coefficient, not a direct
+    // seconds value -- there's no single exact number to report the way
+    // CloudSeedCore's 60-second cap gave CloudShade. 10 seconds is a
+    // generous, conservative estimate covering the tank's practical
+    // range at high Decay settings, so hosts don't cut the tail off
+    // early.
+    return 10.0;
 }
 
 //==============================================================================
@@ -376,22 +359,6 @@ void PlatesAudioProcessor::setStateInformation (const void* data, int sizeInByte
 }
 
 //==============================================================================
-void PlatesAudioProcessor::reseedTexture()
-{
-    juce::Random rng (juce::Time::currentTimeMillis());
-
-    auto roll = [&] (const juce::String& paramID)
-    {
-        if (auto* p = apvts.getParameter (paramID))
-            p->setValueNotifyingHost (rng.nextFloat());
-    };
-
-    roll (ParamIDs::seedTap);
-    roll (ParamIDs::seedDiffusion);
-    roll (ParamIDs::seedDelay);
-    roll (ParamIDs::seedPostDiffusion);
-}
-
 void PlatesAudioProcessor::loadFactoryPreset (int index)
 {
     const auto& presets = getFactoryPresets();
@@ -410,8 +377,10 @@ void PlatesAudioProcessor::loadFactoryPreset (int index)
 }
 
 //==============================================================================
-// ---- User presets -- same proven pattern as CloudShade/ANALOG SIXTY,
-// just under Plates' own file extension/folder name. ----
+// ---- User presets -- see the declarations in PluginProcessor.h for what
+// each of these does and why. Ported unchanged from CloudShade's own
+// proven pattern, just retargeted to Plates' own file extension/folder
+// name. ----
 juce::File PlatesAudioProcessor::getUserPresetsFolder()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
@@ -441,6 +410,11 @@ bool PlatesAudioProcessor::saveCurrentStateAsUserPreset (const juce::String& raw
     if (name.isEmpty())
         return false;
 
+    // Swapped out for underscores rather than rejected outright, so
+    // whatever the user typed still becomes SOME preset -- this also
+    // means the file on disk, this name property, and what
+    // getUserPresetNames() later lists back are always exactly the same
+    // string, with nothing to fall out of sync.
     static const juce::String illegalFilenameChars = "\\/:*?\"<>|";
     juce::String sanitisedName;
     for (auto character : name)
@@ -451,6 +425,13 @@ bool PlatesAudioProcessor::saveCurrentStateAsUserPreset (const juce::String& raw
     if (! folder.isDirectory() && ! folder.createDirectory())
         return false;
 
+    // Stamp the name onto a COPY of the state and write that to disk
+    // first -- the live apvts.state (and so getCurrentUserPresetName(),
+    // and whatever the DAW's own session save embeds) is only updated
+    // once the file is actually confirmed written below. Otherwise a
+    // failed write (disk full, permissions, the folder vanishing between
+    // the check above and here) would leave the plugin claiming a name
+    // that was never actually saved to anything.
     auto stateCopy = apvts.copyState();
     stateCopy.setProperty ("userPresetName", name, nullptr);
 
@@ -459,7 +440,7 @@ bool PlatesAudioProcessor::saveCurrentStateAsUserPreset (const juce::String& raw
         return false;
 
     apvts.state.setProperty ("userPresetName", name, nullptr);
-    currentPresetIndex = -1;
+    currentPresetIndex = -1; // no longer showing any factory preset -- see getPresetDisplayText()
     return true;
 }
 
@@ -469,7 +450,7 @@ bool PlatesAudioProcessor::loadUserPreset (const juce::String& name)
     auto xml = juce::XmlDocument::parse (file);
 
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
-        return false;
+        return false; // missing file, or not a valid Plates preset -- ignore rather than half-apply it
 
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
     apvts.state.setProperty ("userPresetName", name, nullptr);
@@ -482,6 +463,10 @@ bool PlatesAudioProcessor::importUserPreset (const juce::File& sourceFile)
     if (! sourceFile.existsAsFile())
         return false;
 
+    // Validated BEFORE anything is copied into the real presets folder --
+    // an unrelated or corrupt file picked by mistake should just fail
+    // cleanly, rather than leaving a bad file sitting alongside real
+    // presets.
     auto xml = juce::XmlDocument::parse (sourceFile);
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return false;
@@ -490,6 +475,8 @@ bool PlatesAudioProcessor::importUserPreset (const juce::File& sourceFile)
     if (name.isEmpty())
         return false;
 
+    // Same sanitising saveCurrentStateAsUserPreset uses, so an imported
+    // file's name is always just as safe on disk as a typed one.
     static const juce::String illegalFilenameChars = "\\/:*?\"<>|";
     juce::String sanitisedName;
     for (auto character : name)
@@ -500,6 +487,10 @@ bool PlatesAudioProcessor::importUserPreset (const juce::File& sourceFile)
     if (! folder.isDirectory() && ! folder.createDirectory())
         return false;
 
+    // Never silently overwrites an existing preset that happens to share
+    // the imported file's name -- appends " 2", " 3", ... until a free
+    // name is found, the same instinct most apps' own file-copy dialogs
+    // have.
     auto destFile = folder.getChildFile (name + ".platespreset");
     int suffix = 2;
     while (destFile.existsAsFile())
@@ -514,6 +505,11 @@ bool PlatesAudioProcessor::importUserPreset (const juce::File& sourceFile)
     if (! loadUserPreset (destFile.getFileNameWithoutExtension()))
         return false;
 
+    // Stamped onto the now-active state so the LCD always shows exactly
+    // the name the file was actually saved under here -- not whatever
+    // "userPresetName" the source file happened to carry internally
+    // (which could be stale or different, e.g. if it had been renamed
+    // since it was first saved elsewhere).
     apvts.state.setProperty ("userPresetName", destFile.getFileNameWithoutExtension(), nullptr);
     currentPresetIndex = -1;
     return true;
@@ -549,60 +545,63 @@ juce::AudioProcessorValueTreeState::ParameterLayout PlatesAudioProcessor::create
         params.push_back (std::make_unique<juce::AudioParameterBool> (id, name, defaultValue));
     };
 
-    // Same percent-formatting float CloudShade's own Mix knob uses --
-    // displays as "0%".."100%" wherever a host or this plugin's own UI
-    // shows it, instead of a raw 0..1 knob position.
-    auto addPercentFloat = [&] (const juce::String& id, const juce::String& name, float defaultValue)
+    // Displays its raw 0..1 value as a whole-number percentage of
+    // displayScale (e.g. displayScale 100 shows 0%-100%, displayScale
+    // 200 shows 0%-200% with raw 0.5 landing on the "no change" 100%
+    // midpoint) -- storage stays raw 0..1 either way, same convention
+    // every Shani Arshad plugin's percent-styled knobs use (see
+    // CloudShade's own addPercentFloat). Typing a number (with or
+    // without a trailing "%") back into a host's automation-lane text
+    // entry works too, via the reverse function below.
+    auto addPercentFloatScaled = [&] (const juce::String& id, const juce::String& name, float defaultValue, float displayScale)
     {
         auto attributes = juce::AudioParameterFloatAttributes()
-            .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + "%"; })
-            .withValueFromStringFunction ([] (const juce::String& text) { return text.getFloatValue() / 100.0f; });
+            .withStringFromValueFunction ([displayScale] (float v, int) { return juce::String (juce::roundToInt (v * displayScale)) + "%"; })
+            .withValueFromStringFunction ([displayScale] (const juce::String& text) { return text.getFloatValue() / displayScale; });
         params.push_back (std::make_unique<juce::AudioParameterFloat> (id, name, unitRange, defaultValue, attributes));
     };
 
-    // Defaults throughout aim for a bright, medium-length, classic plate
-    // sound the moment the plugin loads -- see the big comment at the
-    // top of PluginProcessor.h for how each of these was actually chosen
-    // (verified against cloudseed-core's own scaling curves, not guessed).
+    // The ordinary 0%-100% case -- everything except Input Level and
+    // Width, which use the 0-200% variant above so their "no change"
+    // point can sit at a true 100% midpoint rather than the top of the
+    // range.
+    auto addPercentFloat = [&] (const juce::String& id, const juce::String& name, float defaultValue)
+    {
+        addPercentFloatScaled (id, name, defaultValue, 100.0f);
+    };
 
     // ---- Input ----
-    addFloat (ParamIDs::inputMix, "Input Mix", 0.25f);
-    addFloat (ParamIDs::lowCut,   "Low Cut",   0.42f);
-    addFloat (ParamIDs::highCut,  "High Cut",  0.82f);
+    addPercentFloatScaled (ParamIDs::inputLevel, "Input Level", 0.5f, 200.0f); // raw 0.5 = 100% = unity
+    addFloat        (ParamIDs::predelay,  "Predelay",  0.06f);  // ~15ms of the 0-250ms range
+    addPercentFloat (ParamIDs::bandwidth, "Bandwidth", 0.90f);
+    addPercentFloat (ParamIDs::diffusion, "Diffusion", 0.90f);
 
     // ---- Plate ----
-    addFloat (ParamIDs::predelay,  "Predelay",  0.02f);
-    addFloat (ParamIDs::size,      "Size",      0.42f);
-    addFloat (ParamIDs::decay,     "Decay",     0.5f);
-    addFloat (ParamIDs::diffusion, "Diffusion", 0.78f);
+    addPercentFloat (ParamIDs::size,           "Size",           0.50f);
+    addPercentFloat (ParamIDs::decay,          "Decay",          0.60f);
+    addPercentFloat (ParamIDs::decayDiffusion, "Decay Diffusion", 0.90f);
+    addPercentFloat (ParamIDs::damping,        "Damping",        0.35f);
 
     // ---- Modulation ----
-    addFloat (ParamIDs::modAmount, "Mod Amount", 0.2f);
-    addFloat (ParamIDs::modRate,   "Mod Rate",   0.25f);
+    addPercentFloat (ParamIDs::modDepth, "Mod Depth", 0.25f);
+    addFloat         (ParamIDs::modRate,  "Mod Rate",  0.0704f); // ~0.3Hz of the 0.02-4Hz range
 
-    // ---- Tone ----
-    addFloat (ParamIDs::lowShelf,  "Low Shelf",  0.75f);
-    addFloat (ParamIDs::highShelf, "High Shelf", 0.85f);
-    addFloat (ParamIDs::damping,   "Damping",    0.3f);
+    // ---- Tone -- post-tank trim, this plugin's own addition (see
+    // PluginProcessor.h) ----
+    addFloat (ParamIDs::lowCut,  "Low Cut",  0.125f); // ~80Hz of the 20-500Hz range
+    addFloat (ParamIDs::highCut, "High Cut", 0.625f); // ~12000Hz of the 2000-18000Hz range
 
     // ---- Output ----
-    // Mix defaults to 100% wet -- a freshly loaded plugin should be
-    // fully wet until the user (or a factory preset) dials in some dry
-    // signal deliberately. Same convention as CloudShade.
-    addPercentFloat (ParamIDs::mix, "Mix", 1.0f);
-    addFloat (ParamIDs::width,    "Width",      0.35f);
-    addFloat (ParamIDs::earlyOut, "Early Level", 0.55f);
-    addFloat (ParamIDs::lateOut,  "Late Level",  0.62f);
+    // Mix defaults to 100% wet -- DattorroPlate always outputs 100% wet,
+    // same as CloudSeedCore did, so a freshly loaded plugin should be
+    // fully wet until the user (or a factory preset -- see Presets.h)
+    // dials in some dry signal deliberately.
+    addPercentFloat        (ParamIDs::mix,   "Mix",   1.0f);
+    addPercentFloatScaled  (ParamIDs::width, "Width", 0.5f, 200.0f); // raw 0.5 = 100% = the plate's own natural image, untouched
 
     // ---- Performance ----
     addBool (ParamIDs::freeze, "Freeze", false);
     addBool (ParamIDs::bypass, "Bypass", false);
-
-    // ---- Hidden texture seeds -- not shown as knobs; see reseedTexture() ----
-    addFloat (ParamIDs::seedTap,           "Seed: Tap",            0.4f);
-    addFloat (ParamIDs::seedDiffusion,     "Seed: Diffusion",      0.5f);
-    addFloat (ParamIDs::seedDelay,         "Seed: Delay",          0.6f);
-    addFloat (ParamIDs::seedPostDiffusion, "Seed: Post-Diffusion", 0.45f);
 
     return { params.begin(), params.end() };
 }
