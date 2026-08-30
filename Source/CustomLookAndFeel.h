@@ -1,14 +1,18 @@
 /*
     CustomLookAndFeel.h
     --------------------
-    Plates' own look -- a warm "light orange on dark orange, white text"
-    palette, chosen to read as a physical plate reverb unit (brushed
-    warm-metal panel) rather than reusing CloudShade's cyan/navy
-    wireframe language. The drawing code itself is adapted straight from
+    Plates' own look -- a neutral dark-charcoal chassis with a single
+    orange accent, the same "neutral chassis plus one accent colour"
+    language CloudShade uses (cyan-on-navy there), just with the navy
+    swapped for true neutral grey and the accent swapped to orange. This
+    replaces an earlier warm-brown chassis version, which read as too
+    monochrome/brown rather than a neutral panel with an orange accent
+    on top of it. The drawing code itself is adapted straight from
     CloudShadeLookAndFeel (same shapes, same structure) since that
     approach was already proven there -- only the colours and the role
     each colour plays have changed:
 
+        CloudShade's navy background/panel -> Plates' neutral grey background/panel
         CloudShade's cyan   (primary accent)  -> Plates' lightOrange
         CloudShade's amber  (LCD / 2nd accent) -> Plates' darkOrange
         CloudShade's line   (text/white)       -> Plates' line (still white)
@@ -30,16 +34,16 @@
 
 namespace PlatesColours
 {
-    static const juce::Colour background   { 0xff1a0f08 }; // near-black warm brown, dark-orange-shadow
-    static const juce::Colour panel        { 0xff2e1a0c }; // panel body
-    static const juce::Colour panelAlt     { 0xff3d2410 }; // slightly lighter panel (menus, buttons)
+    static const juce::Colour background   { 0xff141414 }; // near-black neutral grey, no colour cast
+    static const juce::Colour panel        { 0xff1c1c1c }; // knob/button/switch bodies
+    static const juce::Colour panelAlt     { 0xff262626 }; // main panel body (the big rounded rectangle) + menus
     static const juce::Colour line         { 0xfffff6ec }; // white/cream text
-    static const juce::Colour lightOrange  { 0xffffb066 }; // primary accent (knob pointers, borders)
-    static const juce::Colour darkOrange   { 0xffcc5c00 }; // secondary accent (LCD readout, highlights)
-    static const juce::Colour muted        { 0xffb08968 }; // muted tan for off-states
+    static const juce::Colour lightOrange  { 0xffffb066 }; // primary accent (knob pointers, borders) -- unchanged
+    static const juce::Colour darkOrange   { 0xffcc5c00 }; // secondary accent (LCD readout, highlights) -- unchanged
+    static const juce::Colour muted        { 0xff8f8f8f }; // neutral grey for off-states (was a brown-ish tan)
     static const juce::Colour borderFaint  { 0x24fff6ec }; // faint white border (alpha ~0.14)
     static const juce::Colour borderFaint2 { 0x38fff6ec }; // slightly stronger faint border (alpha ~0.22)
-    static const juce::Colour lcdBackground{ 0xff120a05 };
+    static const juce::Colour lcdBackground{ 0xff0a0a0a }; // darkest of all -- behind the LCD digits
 }
 
 //==============================================================================
