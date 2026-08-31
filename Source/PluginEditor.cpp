@@ -20,7 +20,7 @@ PlatesAudioProcessorEditor::PlatesAudioProcessorEditor (PlatesAudioProcessor& p)
     // Same point size and kerning as before -- only the typeface changed,
     // to the family's shared embedded Bebas Neue (see PlatesFonts).
     bylineLabel.setFont (juce::Font (juce::FontOptions (PlatesFonts::getBebasNeueTypeface()))
-                              .withHeight (15.75f).withExtraKerningFactor (0.16f)); // 50% bigger than 10.5f
+                              .withHeight (15.75f)); // 50% bigger than 10.5f; no extra kerning -- matches the other plugins' spacing
     addAndMakeVisible (bylineLabel);
     // wordmarkBounds itself is drawn directly in paint() -- see paintWordmark().
 
