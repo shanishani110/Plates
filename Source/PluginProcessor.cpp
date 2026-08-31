@@ -356,6 +356,28 @@ void PlatesAudioProcessor::setStateInformation (const void* data, int sizeInByte
     auto newState = juce::ValueTree::fromXml (*xml);
     currentPresetIndex = newState.getProperty ("currentPresetIndex", 0);
     apvts.replaceState (newState);
+
+    // Belt-and-suspenders: explicitly re-push every parameter's value from
+    // the restored tree via setValueNotifyingHost(). apvts.replaceState()
+    // is supposed to sync every parameter on its own via its internal
+    // ValueTree listener, and it does for the ordinary float parameters --
+    // but pluginval's "Plugin state restoration" test caught Freeze and
+    // Bypass specifically NOT sticking after a restore (each stayed at
+    // whatever it had just been fuzzed to instead of returning to what the
+    // restored state actually says). Walking the tree directly and forcing
+    // each parameter's value through the public API sidesteps whatever
+    // listener/timing quirk was dropping those two, regardless of the
+    // exact cause.
+    for (int i = 0; i < newState.getNumChildren(); ++i)
+    {
+        auto child = newState.getChild (i);
+        if (! child.hasType ("PARAM"))
+            continue;
+
+        auto paramId = child.getProperty ("id").toString();
+        if (auto* param = apvts.getParameter (paramId))
+            param->setValueNotifyingHost ((float) (double) child.getProperty ("value", param->getValue()));
+    }
 }
 
 //==============================================================================
