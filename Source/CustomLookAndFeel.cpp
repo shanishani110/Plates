@@ -1,5 +1,15 @@
 #include "CustomLookAndFeel.h"
+#include <BinaryData.h>
 
+//==============================================================================
+juce::Typeface::Ptr PlatesFonts::getBebasNeueTypeface()
+{
+    static juce::Typeface::Ptr typeface = juce::Typeface::createSystemTypefaceFor (
+        BinaryData::BebasNeueRegular_ttf, BinaryData::BebasNeueRegular_ttfSize);
+    return typeface;
+}
+
+//==============================================================================
 PlatesLookAndFeel::PlatesLookAndFeel()
 {
     setColour (juce::Slider::textBoxTextColourId, PlatesColours::line);

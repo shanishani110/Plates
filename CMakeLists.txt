@@ -35,6 +35,14 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Minimum macOS version")
 # every project always builds against the same JUCE version.
 add_subdirectory(../../JUCE JUCE)
 
+# Embeds Source/Fonts/BebasNeue-Regular.ttf so the "SHANI ARSHAD" byline
+# (header + About screen) renders in Bebas Neue on every machine, whether
+# or not that font happens to be installed system-wide -- see PlatesFonts
+# in CustomLookAndFeel.h/.cpp.
+juce_add_binary_data(PlatesBinaryData
+    SOURCES
+        Source/Fonts/BebasNeue-Regular.ttf)
+
 juce_add_plugin(Plates
     COMPANY_NAME "Shani Arshad"
     BUNDLE_ID "com.shaniarshad.plates"
@@ -71,6 +79,7 @@ target_compile_definitions(Plates PUBLIC
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
 target_link_libraries(Plates PRIVATE
+    PlatesBinaryData
     juce::juce_audio_utils
     juce::juce_dsp
     PUBLIC

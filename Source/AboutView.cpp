@@ -67,10 +67,11 @@ void AboutView::paint (juce::Graphics& g)
 
     content.removeFromTop (14.0f);
 
-    // ---- Developer credit ----
+    // ---- Developer credit -- Bebas Neue, matching the header byline's
+    // treatment of the company name (see PlatesFonts) ----
     g.setColour (PlatesColours::line);
-    g.setFont (juce::Font (juce::FontOptions (14.0f)));
-    g.drawText ("Developed by Shani Arshad", content.removeFromTop (22.0f).toNearestInt(),
+    g.setFont (juce::Font (juce::FontOptions (PlatesFonts::getBebasNeueTypeface())).withHeight (16.0f));
+    g.drawText ("DEVELOPED BY SHANI ARSHAD", content.removeFromTop (22.0f).toNearestInt(),
                 juce::Justification::centred, false);
 
     content.removeFromTop (16.0f);

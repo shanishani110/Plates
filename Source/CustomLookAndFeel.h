@@ -47,6 +47,17 @@ namespace PlatesColours
 }
 
 //==============================================================================
+// The one embedded display font the plugin family shares: Bebas Neue,
+// used for the "SHANI ARSHAD" byline (header + About screen credit) so it
+// renders identically everywhere, regardless of whether that font happens
+// to be installed on the machine running the plugin. See
+// PlatesFonts::getBebasNeueTypeface() in CustomLookAndFeel.cpp.
+namespace PlatesFonts
+{
+    juce::Typeface::Ptr getBebasNeueTypeface();
+}
+
+//==============================================================================
 class PlatesLookAndFeel : public juce::LookAndFeel_V4
 {
 public:

@@ -17,7 +17,10 @@ PlatesAudioProcessorEditor::PlatesAudioProcessorEditor (PlatesAudioProcessor& p)
     bylineLabel.setText ("SHANI ARSHAD", juce::dontSendNotification);
     bylineLabel.setJustificationType (juce::Justification::centred);
     bylineLabel.setColour (juce::Label::textColourId, PlatesColours::muted);
-    bylineLabel.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::plain)).withExtraKerningFactor (0.16f));
+    // Same point size and kerning as before -- only the typeface changed,
+    // to the family's shared embedded Bebas Neue (see PlatesFonts).
+    bylineLabel.setFont (juce::Font (juce::FontOptions (PlatesFonts::getBebasNeueTypeface()))
+                              .withHeight (10.5f).withExtraKerningFactor (0.16f));
     addAndMakeVisible (bylineLabel);
     // wordmarkBounds itself is drawn directly in paint() -- see paintWordmark().
 
